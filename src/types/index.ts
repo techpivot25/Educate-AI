@@ -808,3 +808,39 @@ export interface StudentGradeGrowth {
     statusBadge?: string;
   }[];
 }
+
+export type TokenAlertDisplayMode = 'banner' | 'modal' | 'both';
+
+export interface TokenNotificationConfig {
+  enabled: boolean;
+  warningThresholdPct: number;
+  warningDisplayMode: TokenAlertDisplayMode;
+  milestoneStepAlertsEnabled: boolean;
+  milestoneStepPct: number;
+}
+
+export interface TokenMilestonePopupAlert {
+  id: string;
+  studentId: string;
+  milestonePct: number;
+  previousPct: number;
+  currentPct: number;
+  tokensUsed: number;
+  monthlyQuota: number;
+  addonCreditsRemaining: number;
+  surface: string;
+  isThresholdWarning: boolean;
+  timestamp: string;
+}
+
+export interface TokenThresholdWarningState {
+  active: boolean;
+  currentPct: number;
+  thresholdPct: number;
+  tokensUsed: number;
+  monthlyQuota: number;
+  addonCreditsRemaining: number;
+  bannerDismissed: boolean;
+  modalDismissed: boolean;
+}
+

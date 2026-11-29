@@ -18,6 +18,12 @@ import { OfflineStudyPackModal } from './OfflineStudyPackModal';
 import { ParentWeeklyDigestModal } from './ParentWeeklyDigestModal';
 import { CommunityDoubtForum } from './CommunityDoubtForum';
 import { SubscriptionPaymentPage } from './SubscriptionPaymentPage';
+import {
+  TokenThresholdWarningBanner,
+  TokenThresholdWarningModal,
+  TokenMilestonePopupWindow,
+  TokenNotificationSettingsCard,
+} from './TokenUsageAlertCenter';
 import { PivotIQLogo } from '../common/PivotIQLogo';
 import { NotificationBell } from '../common/NotificationBell';
 import { LanguageSwitcher } from '../common/LanguageSwitcher';
@@ -89,6 +95,7 @@ import {
   Moon,
   ShieldCheck,
   Bell,
+  BellRing,
   User as UserIcon,
   CheckCheck,
   Copy,
@@ -184,6 +191,8 @@ export const StudentView: React.FC = () => {
     currentStudentAiQuota,
     aiQuotaExhaustedModalOpen,
     setAiQuotaExhaustedModalOpen,
+    tokenNotificationConfig,
+    triggerTokenAlertPreview,
   } = useApp();
 
   const [copiedCertHashId, setCopiedCertHashId] = useState<string | null>(null);
@@ -199,7 +208,10 @@ export const StudentView: React.FC = () => {
       (currentStudentAiQuota.monthlyTokensUsed / Math.max(1, currentStudentAiQuota.monthlyQuota)) * 100
     )
   );
-  const isLowAiQuota = quotaUsagePercent >= 80 && totalAvailableTokens > 0;
+  const isLowAiQuota =
+    tokenNotificationConfig.enabled &&
+    quotaUsagePercent >= tokenNotificationConfig.warningThresholdPct &&
+    totalAvailableTokens > 0;
   const isExhaustedAiQuota = totalAvailableTokens <= 0;
 
   const isModuleSuspended = subscriptionState.moduleAccessEnabled === false;
@@ -1134,15 +1146,33 @@ export const StudentView: React.FC = () => {
               <span>{t('student:portal.myAccount')}</span>
             </button>
 
-            <button
-              onClick={toggleTheme}
-              className="p-1.5 rounded-lg bg-[#132A4C] hover:bg-[#1C3A66] text-white/90 hover:text-white transition-colors cursor-pointer"
-              title={t('student:nav.switchToMode', {
-                mode: theme === 'dark' ? t('common:header.lightShort') : t('common:header.darkShort'),
-              })}
-            >
-              {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-white" />}
-            </button>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setStudentNav('settings');
+                  setMobileSidebarOpen(false);
+                }}
+                className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
+                  studentNav === 'settings'
+                    ? 'bg-[#00A896] text-white'
+                    : 'bg-[#132A4C] hover:bg-[#1C3A66] text-white/90 hover:text-white'
+                }`}
+                title={t('student:headers.settings')}
+              >
+                <Settings className="w-3.5 h-3.5" />
+              </button>
+
+              <button
+                onClick={toggleTheme}
+                className="p-1.5 rounded-lg bg-[#132A4C] hover:bg-[#1C3A66] text-white/90 hover:text-white transition-colors cursor-pointer"
+                title={t('student:nav.switchToMode', {
+                  mode: theme === 'dark' ? t('common:header.lightShort') : t('common:header.darkShort'),
+                })}
+              >
+                {theme === 'dark' ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5 text-white" />}
+              </button>
+            </div>
 
             {currentUser?.role === 'admin' ? (
               <button
@@ -1256,6 +1286,22 @@ export const StudentView: React.FC = () => {
                 <span className="hidden sm:inline">{t('student:banners.workflowMap')}</span>
               </button>
 
+              {/* One-click Live Token Quota Alert Trigger */}
+              <button
+                type="button"
+                onClick={() => triggerTokenAlertPreview('both')}
+                title="Show live token threshold warning & 10% usage milestone alert"
+                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border shadow-2xs transition-all cursor-pointer ${
+                  isLowAiQuota || isExhaustedAiQuota
+                    ? 'bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-amber-300 dark:border-amber-700 hover:bg-amber-100'
+                    : 'bg-slate-100 dark:bg-slate-800/80 text-slate-700 dark:text-white border-slate-200 dark:border-slate-700/80 hover:border-[#00A896]'
+                }`}
+              >
+                <BellRing className={`w-3.5 h-3.5 ${isLowAiQuota || isExhaustedAiQuota ? 'text-amber-500 animate-pulse' : 'text-[#00A896]'}`} />
+                <span className="hidden md:inline">Show Alert</span>
+                <span className="text-[10px] font-bold tabular-nums">({quotaUsagePercent}%)</span>
+              </button>
+
               {/* Global Notifications & Top-Right Platform Language Switcher */}
               <NotificationBell />
               <LanguageSwitcher variant="portal" />
@@ -1365,6 +1411,12 @@ export const StudentView: React.FC = () => {
             3. MAIN CONTAINER FOR CONDITIONAL STUDENT TABS
             ========================================================================= */}
         <main className="p-4 sm:p-6 lg:p-8 pb-32 sm:pb-36 max-w-[1680px] mx-auto w-full flex-1 space-y-6">
+          {/* USER-CONFIGURABLE AI TOKEN QUOTA WARNING BANNER (DEFAULT 80%) */}
+          <TokenThresholdWarningBanner
+            onOpenSettings={() => setStudentNav('settings')}
+            onOpenSubscription={() => setStudentNav('subscription')}
+          />
+
           {/* ADMIN STATUS / FLAG / SECURITY / SUBSCRIPTION SYNC BANNERS */}
           {(currentUser?.isFlagged ||
             currentUser?.status === 'Inactive' ||
@@ -1678,15 +1730,35 @@ export const StudentView: React.FC = () => {
                           <Cpu className="w-3.5 h-3.5 text-[#00A896]" />
                           {t('student:quickDoubts.aiTokenBalanceLeft', { tokens: formatCompactTokens(totalAvailableTokens) })}
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => setStudentNav('subscription')}
-                          className="text-[11px] font-bold text-[#00A896] hover:underline cursor-pointer shrink-0"
-                        >
-                          {isExhaustedAiQuota || isLowAiQuota
-                            ? t('student:quickDoubts.topUpUpgrade')
-                            : t('student:quickDoubts.addCredits')}
-                        </button>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <button
+                            type="button"
+                            onClick={() => triggerTokenAlertPreview('both')}
+                            title="Preview 80% warning & 10% milestone popup alerts"
+                            className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-600 dark:text-amber-400 hover:underline cursor-pointer"
+                          >
+                            <BellRing className="w-3 h-3" />
+                            <span>Show Alert</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setStudentNav('settings')}
+                            title="Configure token alert threshold & 10% usage popups"
+                            className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 dark:text-slate-300 hover:text-[#00A896] cursor-pointer"
+                          >
+                            <Sliders className="w-3 h-3" />
+                            <span>Alerts ({tokenNotificationConfig.warningThresholdPct}%)</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setStudentNav('subscription')}
+                            className="text-[11px] font-bold text-[#00A896] hover:underline cursor-pointer shrink-0"
+                          >
+                            {isExhaustedAiQuota || isLowAiQuota
+                              ? t('student:quickDoubts.topUpUpgrade')
+                              : t('student:quickDoubts.addCredits')}
+                          </button>
+                        </div>
                       </div>
                       <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
                         <div
@@ -3023,6 +3095,15 @@ export const StudentView: React.FC = () => {
                     <span className="text-[#00A896] font-bold">{t('student:aiTutor.topUpTag')}</span>
                   </button>
                   <button
+                    type="button"
+                    onClick={() => setStudentNav('settings')}
+                    title="Token Alert Preferences"
+                    className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:border-[#00A896] hover:text-[#00A896] transition-colors cursor-pointer"
+                  >
+                    <Sliders className="w-3.5 h-3.5" />
+                    <span>Alerts</span>
+                  </button>
+                  <button
                     onClick={() => sendTutorMessage(t('student:aiTutor.summaryPrompt'))}
                     className="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-white hover:bg-slate-200 transition-colors cursor-pointer"
                   >
@@ -3384,6 +3465,9 @@ export const StudentView: React.FC = () => {
                   )}
                 </div>
               </div>
+
+              {/* User-Configurable LLM Usage & Token Quota Notifications */}
+              <TokenNotificationSettingsCard />
             </div>
           )}
 
@@ -3431,16 +3515,30 @@ export const StudentView: React.FC = () => {
                 <Cpu className="w-3.5 h-3.5 text-[#00A896]" />
                 {t('student:quickDoubts.floatingTokensLeft', { tokens: formatCompactTokens(totalAvailableTokens) })}
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  setIsQuickDoubtsOpen(false);
-                  setStudentNav('subscription');
-                }}
-                className="font-bold text-[#00A896] hover:underline cursor-pointer"
-              >
-                {t('student:quickDoubts.upgradeOrAddCredits')}
-              </button>
+              <div className="flex items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsQuickDoubtsOpen(false);
+                    setStudentNav('settings');
+                  }}
+                  title="Token Alert Settings"
+                  className="inline-flex items-center gap-1 text-slate-500 dark:text-slate-300 hover:text-[#00A896] font-medium cursor-pointer"
+                >
+                  <Sliders className="w-3 h-3" />
+                  <span>Alerts</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsQuickDoubtsOpen(false);
+                    setStudentNav('subscription');
+                  }}
+                  className="font-bold text-[#00A896] hover:underline cursor-pointer"
+                >
+                  {t('student:quickDoubts.upgradeOrAddCredits')}
+                </button>
+              </div>
             </div>
 
             <form onSubmit={handleQuickDoubtSubmit} className="space-y-2.5 shrink-0">
@@ -3638,6 +3736,18 @@ export const StudentView: React.FC = () => {
       <ParentWeeklyDigestModal
         isOpen={isParentDigestOpen}
         onClose={() => setIsParentDigestOpen(false)}
+      />
+
+      {/* User-Configurable AI Token Usage Threshold Warning Modal (Default 80%) */}
+      <TokenThresholdWarningModal
+        onOpenSettings={() => setStudentNav('settings')}
+        onOpenSubscription={() => setStudentNav('subscription')}
+      />
+
+      {/* On-Screen Popup Window for Every 10% of LLM Agent Usage */}
+      <TokenMilestonePopupWindow
+        onOpenSettings={() => setStudentNav('settings')}
+        onOpenSubscription={() => setStudentNav('subscription')}
       />
 
       {/* AI Token Quota Exhausted Modal: Prompt Student to Upgrade Plan or Buy Add-On Credits */}

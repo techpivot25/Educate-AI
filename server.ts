@@ -2049,6 +2049,78 @@ app.put('/api/users/:id/preferences', (req: Request, res: Response) => {
   });
 });
 
+app.get('/api/docs/technology-pitch', (_req: Request, res: Response) => {
+  const filePath = path.resolve('public', 'technology_pitch_overview.md');
+  res.download(filePath, 'technology_pitch_overview.md', (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'Document not found' });
+    }
+  });
+});
+
+app.get('/api/docs/technology-pitch-docx', (_req: Request, res: Response) => {
+  const filePath = path.resolve('public', 'technology_pitch_overview.docx');
+  res.download(filePath, 'technology_pitch_overview.docx', (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'Document not found' });
+    }
+  });
+});
+
+app.get('/api/docs/functional-spec', (_req: Request, res: Response) => {
+  const filePath = path.resolve('public', 'PLATFORM_FUNCTIONAL_SPECIFICATION.md');
+  res.download(filePath, 'PLATFORM_FUNCTIONAL_SPECIFICATION.md', (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'Document not found' });
+    }
+  });
+});
+
+app.get('/api/docs/functional-spec-docx', (_req: Request, res: Response) => {
+  const filePath = path.resolve('public', 'PLATFORM_FUNCTIONAL_SPECIFICATION.docx');
+  res.download(filePath, 'PLATFORM_FUNCTIONAL_SPECIFICATION.docx', (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'Document not found' });
+    }
+  });
+});
+
+app.get('/api/docs/sop', (_req: Request, res: Response) => {
+  const filePath = path.resolve('public', 'PLATFORM_STANDARD_OPERATING_PROCEDURES.md');
+  res.download(filePath, 'PLATFORM_STANDARD_OPERATING_PROCEDURES.md', (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'Document not found' });
+    }
+  });
+});
+
+app.get('/api/docs/sop-docx', (_req: Request, res: Response) => {
+  const filePath = path.resolve('public', 'PLATFORM_STANDARD_OPERATING_PROCEDURES.docx');
+  res.download(filePath, 'PLATFORM_STANDARD_OPERATING_PROCEDURES.docx', (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'Document not found' });
+    }
+  });
+});
+
+app.get('/api/docs/functional-spec-html', (_req: Request, res: Response) => {
+  const filePath = path.resolve('public', 'PLATFORM_FUNCTIONAL_SPECIFICATION.html');
+  res.download(filePath, 'PLATFORM_FUNCTIONAL_SPECIFICATION.html', (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'Document not found' });
+    }
+  });
+});
+
+app.get('/api/docs/sop-html', (_req: Request, res: Response) => {
+  const filePath = path.resolve('public', 'PLATFORM_STANDARD_OPERATING_PROCEDURES.html');
+  res.download(filePath, 'PLATFORM_STANDARD_OPERATING_PROCEDURES.html', (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'Document not found' });
+    }
+  });
+});
+
 // Setup Vite middleware in dev or static files in production
 const isProduction = process.env.NODE_ENV === 'production';
 const PORT = 3000;

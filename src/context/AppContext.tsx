@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef } from 'react';
 import i18n, {
   getStoredLocale,
   normalizeLocaleCode,
@@ -58,6 +58,9 @@ import {
   BoardConfig,
   BoardSubjectMapping,
   SubjectType,
+  TokenNotificationConfig,
+  TokenMilestonePopupAlert,
+  TokenThresholdWarningState,
 } from '../types';
 import { AI_ADDON_PACKS, estimateTurnCostINR } from '../utils/tokenPricing';
 import {
@@ -272,6 +275,18 @@ interface AppContextType {
   ) => BillingTransaction | null;
   grantBonusTokensToStudent: (studentId: string, bonusTokens: number, note?: string) => void;
   updateStudentMonthlyQuotaOverride: (studentId: string, newMonthlyLimit: number) => void;
+
+  // User-Configurable AI Token Usage Notifications (80% Banner/Modal + Every-10% Popups)
+  tokenNotificationConfig: TokenNotificationConfig;
+  updateTokenNotificationConfig: (updates: Partial<TokenNotificationConfig>) => void;
+  tokenThresholdWarning: TokenThresholdWarningState;
+  dismissTokenThresholdBanner: () => void;
+  dismissTokenThresholdModal: () => void;
+  activeTokenMilestonePopup: TokenMilestonePopupAlert | null;
+  tokenMilestoneQueueCount: number;
+  dismissTokenMilestonePopup: () => void;
+  triggerTokenAlertPreview: (mode: 'threshold' | 'milestone' | 'both', overrideMilestonePct?: number) => void;
+  resetTokenAlertWatermarks: () => void;
 
   // Agile Study Planner, Submissions & Custom Task Approvals (Modules 2 & 5)
   dailyTasks: DailyStudyTask[];
@@ -2913,11 +2928,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       studentEmail: 'sarah.c@educateai.org',
       planName: '7-Day Free Trial',
       monthlyQuota: 25000,
-      monthlyTokensUsed: 8420,
+      monthlyTokensUsed: 20420,
       addonCreditsRemaining: 0,
-      visionDoubtsUsed: 1,
+      visionDoubtsUsed: 3,
       maxVisionDoubtsPerMonth: 5,
-      estimatedMonthlyCogsINR: 0.65,
+      estimatedMonthlyCogsINR: 1.58,
       cycleResetDate: '2026-12-01',
       lastActiveAt: 'Today, 07:10 AM',
     },
@@ -3038,10 +3053,325 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [aiQuotaExhaustedModalOpen, setAiQuotaExhaustedModalOpen] = useState(false);
 
+  const TOKEN_ALERT_CONFIG_KEY = 'pivot_iq_token_alert_config';
+  const TOKEN_ALERT_WATERMARKS_KEY = 'pivot_iq_token_alert_watermarks';
+
+  const DEFAULT_TOKEN_NOTIFICATION_CONFIG: TokenNotificationConfig = {
+    enabled: true,
+    warningThresholdPct: 80,
+    warningDisplayMode: 'both',
+    milestoneStepAlertsEnabled: true,
+    milestoneStepPct: 10,
+  };
+
+  const [tokenNotificationConfig, setTokenNotificationConfig] = useState<TokenNotificationConfig>(() => {
+    try {
+      const raw = localStorage.getItem(TOKEN_ALERT_CONFIG_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+          warningThresholdPct: Math.min(99, Math.max(10, Number(parsed.warningThresholdPct) || 80)),
+          warningDisplayMode:
+            parsed.warningDisplayMode === 'banner' ||
+            parsed.warningDisplayMode === 'modal' ||
+            parsed.warningDisplayMode === 'both'
+              ? parsed.warningDisplayMode
+              : 'both',
+          milestoneStepAlertsEnabled:
+            typeof parsed.milestoneStepAlertsEnabled === 'boolean'
+              ? parsed.milestoneStepAlertsEnabled
+              : true,
+          milestoneStepPct: Math.min(50, Math.max(5, Number(parsed.milestoneStepPct) || 10)),
+        };
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return DEFAULT_TOKEN_NOTIFICATION_CONFIG;
+  });
+
+  const [tokenMilestoneQueue, setTokenMilestoneQueue] = useState<TokenMilestonePopupAlert[]>(() => {
+    if (!tokenNotificationConfig.enabled || !tokenNotificationConfig.milestoneStepAlertsEnabled) {
+      return [];
+    }
+    return [
+      {
+        id: 'tokalert-initial-80',
+        studentId: 'user-stu-1',
+        milestonePct: 80,
+        previousPct: 70,
+        currentPct: 82,
+        tokensUsed: 20420,
+        monthlyQuota: 25000,
+        addonCreditsRemaining: 0,
+        surface: 'Quick Doubts AI',
+        isThresholdWarning: true,
+        timestamp: 'Today, 07:10 AM',
+      },
+    ];
+  });
+  const [thresholdDismissedState, setThresholdDismissedState] = useState<{
+    bannerDismissed: boolean;
+    modalDismissed: boolean;
+    forThresholdPct: number;
+    forStudentId: string;
+  }>({
+    bannerDismissed: false,
+    modalDismissed: false,
+    forThresholdPct: 80,
+    forStudentId: 'user-stu-1',
+  });
+
+  const lastThresholdBellNotifiedRef = useRef<Record<string, number>>({});
+  const milestoneWatermarkRef = useRef<Record<string, number>>((() => {
+    try {
+      const raw = localStorage.getItem(TOKEN_ALERT_WATERMARKS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  })());
+
   const activeStudentId = currentUser?.role === 'student' ? currentUser.id : 'user-stu-1';
   const currentStudentAiQuota: StudentAiQuotaRecord =
     studentAiQuotas.find((q) => q.studentId === activeStudentId) ||
     studentAiQuotas[0];
+
+  const updateTokenNotificationConfig = (updates: Partial<TokenNotificationConfig>) => {
+    setTokenNotificationConfig((prev) => {
+      const next: TokenNotificationConfig = {
+        ...prev,
+        ...updates,
+        warningThresholdPct:
+          updates.warningThresholdPct !== undefined
+            ? Math.min(99, Math.max(10, Number(updates.warningThresholdPct) || 80))
+            : prev.warningThresholdPct,
+        milestoneStepPct:
+          updates.milestoneStepPct !== undefined
+            ? Math.min(50, Math.max(5, Number(updates.milestoneStepPct) || 10))
+            : prev.milestoneStepPct,
+      };
+      try {
+        localStorage.setItem(TOKEN_ALERT_CONFIG_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage error
+      }
+      // If user updates threshold or re-enables alerts, allow banner/modal to reflect updated config immediately
+      if (
+        updates.warningThresholdPct !== undefined ||
+        updates.warningDisplayMode !== undefined ||
+        updates.enabled === true
+      ) {
+        setThresholdDismissedState({
+          bannerDismissed: false,
+          modalDismissed: false,
+          forThresholdPct: next.warningThresholdPct,
+          forStudentId: activeStudentId,
+        });
+      }
+      return next;
+    });
+  };
+
+  const currentMonthlyLimit = Math.max(1, currentStudentAiQuota.monthlyQuota);
+  const currentUsageExactPct = Math.min(
+    100,
+    (currentStudentAiQuota.monthlyTokensUsed / currentMonthlyLimit) * 100
+  );
+  const currentUsageRoundedPct = Math.min(100, Math.round(currentUsageExactPct));
+
+  // Keep milestone watermark initialized cleanly for the active student without spamming on initial page load
+  useEffect(() => {
+    const step = Math.max(5, tokenNotificationConfig.milestoneStepPct || 10);
+    const currentBucket = Math.floor(currentUsageExactPct / step) * step;
+    if (milestoneWatermarkRef.current[activeStudentId] === undefined) {
+      milestoneWatermarkRef.current[activeStudentId] = currentBucket;
+      try {
+        localStorage.setItem(TOKEN_ALERT_WATERMARKS_KEY, JSON.stringify(milestoneWatermarkRef.current));
+      } catch {
+        // Ignore storage error
+      }
+    } else if (currentBucket < milestoneWatermarkRef.current[activeStudentId]) {
+      // Plan upgraded or quota increased -> lower watermark so future usage alerts properly
+      milestoneWatermarkRef.current[activeStudentId] = currentBucket;
+      try {
+        localStorage.setItem(TOKEN_ALERT_WATERMARKS_KEY, JSON.stringify(milestoneWatermarkRef.current));
+      } catch {
+        // Ignore storage error
+      }
+    }
+  }, [activeStudentId, currentUsageExactPct, tokenNotificationConfig.milestoneStepPct]);
+
+  // Reset dismissal when student changes or threshold changes
+  useEffect(() => {
+    setThresholdDismissedState((prev) => {
+      if (
+        prev.forStudentId === activeStudentId &&
+        prev.forThresholdPct === tokenNotificationConfig.warningThresholdPct
+      ) {
+        return prev;
+      }
+      return {
+        bannerDismissed: false,
+        modalDismissed: false,
+        forThresholdPct: tokenNotificationConfig.warningThresholdPct,
+        forStudentId: activeStudentId,
+      };
+    });
+  }, [activeStudentId, tokenNotificationConfig.warningThresholdPct]);
+
+  // Emit Notification Bell entry once per student/threshold when usage >= configured threshold
+  useEffect(() => {
+    if (!tokenNotificationConfig.enabled) return;
+    const threshold = tokenNotificationConfig.warningThresholdPct;
+    if (currentUsageExactPct >= threshold) {
+      if (lastThresholdBellNotifiedRef.current[activeStudentId] !== threshold) {
+        lastThresholdBellNotifiedRef.current[activeStudentId] = threshold;
+        addNotification(
+          `AI Quota Warning (${currentUsageRoundedPct}% Used)`,
+          `You have used ${currentUsageRoundedPct}% (${currentStudentAiQuota.monthlyTokensUsed.toLocaleString()} / ${currentStudentAiQuota.monthlyQuota.toLocaleString()}) of your monthly AI token allocation (alert threshold: ${threshold}%).`,
+          'warning',
+          'student'
+        );
+      }
+    }
+  }, [
+    activeStudentId,
+    currentUsageExactPct,
+    currentUsageRoundedPct,
+    currentStudentAiQuota.monthlyTokensUsed,
+    currentStudentAiQuota.monthlyQuota,
+    tokenNotificationConfig.enabled,
+    tokenNotificationConfig.warningThresholdPct,
+  ]);
+
+  const [thresholdPreviewActive, setThresholdPreviewActive] = useState(false);
+
+  const previewTargetPct = Math.max(
+    tokenNotificationConfig.warningThresholdPct,
+    currentUsageRoundedPct
+  );
+  const effectiveThresholdActive =
+    tokenNotificationConfig.enabled &&
+    (currentUsageExactPct >= tokenNotificationConfig.warningThresholdPct ||
+      thresholdPreviewActive);
+
+  const tokenThresholdWarning: TokenThresholdWarningState = {
+    active: effectiveThresholdActive,
+    currentPct: thresholdPreviewActive ? previewTargetPct : currentUsageRoundedPct,
+    thresholdPct: tokenNotificationConfig.warningThresholdPct,
+    tokensUsed: thresholdPreviewActive
+      ? Math.max(
+          currentStudentAiQuota.monthlyTokensUsed,
+          Math.round((currentStudentAiQuota.monthlyQuota * previewTargetPct) / 100)
+        )
+      : currentStudentAiQuota.monthlyTokensUsed,
+    monthlyQuota: currentStudentAiQuota.monthlyQuota,
+    addonCreditsRemaining: currentStudentAiQuota.addonCreditsRemaining,
+    bannerDismissed:
+      thresholdDismissedState.forStudentId === activeStudentId &&
+      thresholdDismissedState.forThresholdPct === tokenNotificationConfig.warningThresholdPct &&
+      thresholdDismissedState.bannerDismissed,
+    modalDismissed:
+      thresholdDismissedState.forStudentId === activeStudentId &&
+      thresholdDismissedState.forThresholdPct === tokenNotificationConfig.warningThresholdPct &&
+      thresholdDismissedState.modalDismissed,
+  };
+
+  const dismissTokenThresholdBanner = () => {
+    setThresholdDismissedState((prev) => {
+      const nextModalDismissed =
+        prev.modalDismissed || tokenNotificationConfig.warningDisplayMode === 'banner';
+      if (nextModalDismissed) setThresholdPreviewActive(false);
+      return {
+        ...prev,
+        forStudentId: activeStudentId,
+        forThresholdPct: tokenNotificationConfig.warningThresholdPct,
+        bannerDismissed: true,
+      };
+    });
+  };
+
+  const dismissTokenThresholdModal = () => {
+    setThresholdDismissedState((prev) => {
+      const nextBannerDismissed =
+        prev.bannerDismissed || tokenNotificationConfig.warningDisplayMode === 'modal';
+      if (nextBannerDismissed) setThresholdPreviewActive(false);
+      return {
+        ...prev,
+        forStudentId: activeStudentId,
+        forThresholdPct: tokenNotificationConfig.warningThresholdPct,
+        modalDismissed: true,
+      };
+    });
+  };
+
+  const dismissTokenMilestonePopup = () => {
+    setTokenMilestoneQueue((prev) => prev.slice(1));
+  };
+
+  const resetTokenAlertWatermarks = () => {
+    const step = Math.max(5, tokenNotificationConfig.milestoneStepPct || 10);
+    const currentBucket = Math.floor(currentUsageExactPct / step) * step;
+    milestoneWatermarkRef.current[activeStudentId] = currentBucket;
+    delete lastThresholdBellNotifiedRef.current[activeStudentId];
+    try {
+      localStorage.setItem(TOKEN_ALERT_WATERMARKS_KEY, JSON.stringify(milestoneWatermarkRef.current));
+    } catch {
+      // Ignore storage error
+    }
+    setThresholdPreviewActive(false);
+    setThresholdDismissedState({
+      bannerDismissed: false,
+      modalDismissed: false,
+      forThresholdPct: tokenNotificationConfig.warningThresholdPct,
+      forStudentId: activeStudentId,
+    });
+    setTokenMilestoneQueue([]);
+  };
+
+  const triggerTokenAlertPreview = (
+    mode: 'threshold' | 'milestone' | 'both',
+    overrideMilestonePct?: number
+  ) => {
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    if (mode === 'threshold' || mode === 'both') {
+      setThresholdPreviewActive(true);
+      setThresholdDismissedState({
+        bannerDismissed: false,
+        modalDismissed: false,
+        forThresholdPct: tokenNotificationConfig.warningThresholdPct,
+        forStudentId: activeStudentId,
+      });
+      if (mode === 'threshold') return;
+    }
+
+    const step = Math.max(5, tokenNotificationConfig.milestoneStepPct || 10);
+    const nextDemoBucket =
+      overrideMilestonePct ??
+      Math.min(100, Math.max(step, (Math.floor(currentUsageExactPct / step) + 1) * step));
+    const simulatedUsed = Math.max(
+      currentStudentAiQuota.monthlyTokensUsed,
+      Math.round((currentStudentAiQuota.monthlyQuota * nextDemoBucket) / 100)
+    );
+    setTokenMilestoneQueue((prev) => [
+      ...prev,
+      {
+        id: `tokalert-step-${Date.now()}`,
+        studentId: activeStudentId,
+        milestonePct: nextDemoBucket,
+        previousPct: Math.max(0, nextDemoBucket - step),
+        currentPct: Math.max(currentUsageRoundedPct, nextDemoBucket),
+        tokensUsed: simulatedUsed,
+        monthlyQuota: currentStudentAiQuota.monthlyQuota,
+        addonCreditsRemaining: currentStudentAiQuota.addonCreditsRemaining,
+        surface: 'Quick Doubts AI',
+        isThresholdWarning: nextDemoBucket >= tokenNotificationConfig.warningThresholdPct,
+        timestamp: `Today, ${nowTime}`,
+      },
+    ]);
+  };
 
   const getActivePlanModelTier = (): AiModelRoutingTier => {
     const matchedPlan = subscriptionPlans.find(
@@ -3076,31 +3406,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const stuId = activeStudentId;
+    const prevRec = studentAiQuotas.find((r) => r.studentId === stuId) || currentStudentAiQuota;
     const stuName =
-      currentUser?.role === 'student' ? currentUser.name : currentStudentAiQuota.studentName;
+      currentUser?.role === 'student' ? currentUser.name : prevRec.studentName;
 
+    const monthlyLimit = Math.max(1, prevRec.monthlyQuota);
+    const monthlyRemaining = Math.max(0, prevRec.monthlyQuota - prevRec.monthlyTokensUsed);
+    let nextMonthlyUsed = prevRec.monthlyTokensUsed;
+    let nextAddon = prevRec.addonCreditsRemaining;
     let paidFrom: 'monthly-quota' | 'addon-credits' | 'split' = 'monthly-quota';
+
+    if (monthlyRemaining >= totalTokens) {
+      nextMonthlyUsed += totalTokens;
+      paidFrom = 'monthly-quota';
+    } else if (monthlyRemaining > 0) {
+      const overflow = totalTokens - monthlyRemaining;
+      nextMonthlyUsed = prevRec.monthlyQuota;
+      nextAddon = Math.max(0, prevRec.addonCreditsRemaining - overflow);
+      paidFrom = 'split';
+    } else {
+      nextAddon = Math.max(0, prevRec.addonCreditsRemaining - totalTokens);
+      paidFrom = 'addon-credits';
+    }
 
     setStudentAiQuotas((prev) =>
       prev.map((rec) => {
         if (rec.studentId !== stuId) return rec;
-        const monthlyRemaining = Math.max(0, rec.monthlyQuota - rec.monthlyTokensUsed);
-        let nextMonthlyUsed = rec.monthlyTokensUsed;
-        let nextAddon = rec.addonCreditsRemaining;
-
-        if (monthlyRemaining >= totalTokens) {
-          nextMonthlyUsed += totalTokens;
-          paidFrom = 'monthly-quota';
-        } else if (monthlyRemaining > 0) {
-          const overflow = totalTokens - monthlyRemaining;
-          nextMonthlyUsed = rec.monthlyQuota;
-          nextAddon = Math.max(0, rec.addonCreditsRemaining - overflow);
-          paidFrom = 'split';
-        } else {
-          nextAddon = Math.max(0, rec.addonCreditsRemaining - totalTokens);
-          paidFrom = 'addon-credits';
-        }
-
         return {
           ...rec,
           monthlyTokensUsed: nextMonthlyUsed,
@@ -3111,6 +3442,67 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         };
       })
     );
+
+    // Evaluate 10% LLM Agent Usage Popup Milestones & Configurable Threshold Warnings
+    if (tokenNotificationConfig.enabled) {
+      const prevExactPct = Math.min(100, (prevRec.monthlyTokensUsed / monthlyLimit) * 100);
+      const nextExactPct = Math.min(100, (nextMonthlyUsed / monthlyLimit) * 100);
+      const prevPctRounded = Math.min(100, Math.round(prevExactPct));
+      const nextPctRounded = Math.min(100, Math.round(nextExactPct));
+      const step = Math.max(5, tokenNotificationConfig.milestoneStepPct || 10);
+      const prevBucket = Math.floor(prevExactPct / step) * step;
+      const nextBucket = Math.floor(nextExactPct / step) * step;
+      const recordedWatermark = milestoneWatermarkRef.current[stuId] ?? prevBucket;
+
+      if (
+        tokenNotificationConfig.milestoneStepAlertsEnabled &&
+        nextBucket > recordedWatermark &&
+        nextBucket >= step
+      ) {
+        milestoneWatermarkRef.current[stuId] = nextBucket;
+        try {
+          localStorage.setItem(TOKEN_ALERT_WATERMARKS_KEY, JSON.stringify(milestoneWatermarkRef.current));
+        } catch {
+          // Ignore storage error
+        }
+
+        const isThresholdWarning = nextExactPct >= tokenNotificationConfig.warningThresholdPct;
+        const alertPayload: TokenMilestonePopupAlert = {
+          id: `tokalert-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          studentId: stuId,
+          milestonePct: nextBucket,
+          previousPct: prevPctRounded,
+          currentPct: nextPctRounded,
+          tokensUsed: nextMonthlyUsed,
+          monthlyQuota: prevRec.monthlyQuota,
+          addonCreditsRemaining: nextAddon,
+          surface: params.surface,
+          isThresholdWarning,
+          timestamp: `Today, ${nowTime}`,
+        };
+        setTokenMilestoneQueue((prev) => [...prev, alertPayload]);
+
+        addNotification(
+          `LLM Agent Usage: ${nextBucket}% Milestone`,
+          `${params.surface} pushed monthly token consumption to ${nextPctRounded}% (${nextMonthlyUsed.toLocaleString()} / ${prevRec.monthlyQuota.toLocaleString()} tokens).`,
+          isThresholdWarning ? 'warning' : 'info',
+          'student'
+        );
+      }
+
+      // If this turn just crossed the configured warning threshold (e.g., 80%), ensure banner/modal reappear
+      if (
+        prevExactPct < tokenNotificationConfig.warningThresholdPct &&
+        nextExactPct >= tokenNotificationConfig.warningThresholdPct
+      ) {
+        setThresholdDismissedState({
+          bannerDismissed: false,
+          modalDismissed: false,
+          forThresholdPct: tokenNotificationConfig.warningThresholdPct,
+          forStudentId: stuId,
+        });
+      }
+    }
 
     const newLog: AiTokenUsageLog = {
       id: `toklog-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
@@ -5388,6 +5780,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           throw new Error(data.error || 'Failed to resolve doubt');
         }
         const solText = data.solution || '';
+        if (data.usage) {
+          recordAiTokenUsage({
+            surface: 'Quick Doubts AI',
+            subject,
+            model: data.usage.model || 'gemini-4-hydrogen',
+            promptTokens: Number(data.usage.promptTokens) || 350,
+            outputTokens: Number(data.usage.outputTokens) || 220,
+            cachedTokens: Number(data.usage.cachedTokens) || 0,
+            isVision: Boolean(imageBase64),
+          });
+        }
         setQuickDoubts((prev) =>
           prev.map((q) => {
             if (q.id !== itemId) return q;
@@ -6353,6 +6756,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         purchaseAddonTokenPack,
         grantBonusTokensToStudent,
         updateStudentMonthlyQuotaOverride,
+        // User-Configurable AI Token Usage Notifications
+        tokenNotificationConfig,
+        updateTokenNotificationConfig,
+        tokenThresholdWarning,
+        dismissTokenThresholdBanner,
+        dismissTokenThresholdModal,
+        activeTokenMilestonePopup: tokenMilestoneQueue[0] || null,
+        tokenMilestoneQueueCount: tokenMilestoneQueue.length,
+        dismissTokenMilestonePopup,
+        triggerTokenAlertPreview,
+        resetTokenAlertWatermarks,
         // Agile Study Planner & Submissions
         dailyTasks,
         setDailyTasks,

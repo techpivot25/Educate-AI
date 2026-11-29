@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PivotIQ Platform Functional Specification Document (FSD) — PivotIQ</title>
+  <style>
+    :root {
+      --navy: #0B1E38;
+      --navy-deep: #071324;
+      --teal: #00A896;
+      --teal-soft: rgba(0, 168, 150, 0.12);
+      --bg: #F4F7FB;
+      --card: #FFFFFF;
+      --text: #1E293B;
+      --muted: #64748B;
+      --border: #E2E8F0;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .hero {
+      background: linear-gradient(135deg, var(--navy-deep) 0%, var(--navy) 65%, #12365c 100%);
+      color: #FFFFFF;
+      padding: 40px 24px 34px;
+      border-bottom: 4px solid var(--teal);
+    }
+    .hero-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      font-weight: 600;
+      color: var(--teal);
+      background: rgba(0, 168, 150, 0.14);
+      border: 1px solid rgba(0, 168, 150, 0.4);
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .hero h1 {
+      margin: 0 0 10px;
+      font-size: clamp(24px, 3vw, 34px);
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+    .hero p {
+      margin: 0;
+      color: #CBD5E1;
+      font-size: 15px;
+      max-width: 820px;
+    }
+    .hero-actions {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .btn-print {
+      background: var(--teal);
+      color: #FFFFFF;
+      border: none;
+      padding: 8px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .btn-print:hover { opacity: 0.92; }
+    .layout {
+      max-width: 1120px;
+      margin: 28px auto 60px;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: 260px 1fr;
+      gap: 24px;
+      align-items: start;
+    }
+    .sidebar {
+      position: sticky;
+      top: 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 4px 18px rgba(11, 30, 56, 0.04);
+      max-height: calc(100vh - 40px);
+      overflow-y: auto;
+    }
+    .sidebar-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--teal);
+      margin-bottom: 10px;
+    }
+    .toc-link {
+      display: block;
+      font-size: 12.5px;
+      color: var(--text);
+      text-decoration: none;
+      padding: 6px 8px;
+      border-radius: 8px;
+      margin-bottom: 2px;
+      transition: background 0.15s, color 0.15s;
+    }
+    .toc-link:hover {
+      background: var(--teal-soft);
+      color: var(--navy);
+    }
+    .content {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 34px 38px;
+      box-shadow: 0 8px 30px rgba(11, 30, 56, 0.05);
+      min-width: 0;
+    }
+    h2 {
+      margin: 34px 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 2px solid var(--teal);
+      color: var(--navy);
+      font-size: 21px;
+      font-weight: 600;
+    }
+    h2:first-child { margin-top: 0; }
+    h3 {
+      margin: 22px 0 10px;
+      color: #0F766E;
+      font-size: 16.5px;
+      font-weight: 600;
+    }
+    p { margin: 0 0 12px; font-size: 14.5px; }
+    ul, ol {
+      margin: 6px 0 14px;
+      padding-left: 22px;
+      font-size: 14.5px;
+    }
+    li { margin-bottom: 6px; }
+    li.sub-bullet {
+      margin-left: 18px;
+      list-style-type: circle;
+      font-size: 14px;
+      color: #334155;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.88em;
+      background: #F1F5F9;
+      color: var(--navy);
+      padding: 1px 6px;
+      border-radius: 6px;
+      border: 1px solid #E2E8F0;
+    }
+    .section-divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 24px 0;
+    }
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 22px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13.5px;
+      text-align: left;
+    }
+    thead th {
+      background: var(--navy);
+      color: #FFFFFF;
+      font-weight: 600;
+      padding: 11px 14px;
+      white-space: nowrap;
+    }
+    tbody td {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      vertical-align: top;
+    }
+    tbody tr:nth-child(even) {
+      background: #F8FAFC;
+    }
+    tbody td:first-child {
+      font-weight: 600;
+      color: var(--navy);
+    }
+    footer {
+      max-width: 1120px;
+      margin: 0 auto 40px;
+      padding: 0 20px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { position: static; max-height: none; }
+      .content { padding: 22px 18px; }
+    }
+    @media print {
+      body { background: #FFFFFF; }
+      .sidebar, .hero-actions { display: none !important; }
+      .layout { display: block; margin: 12px 0; padding: 0; }
+      .content { border: none; box-shadow: none; padding: 0; }
+      h2 { page-break-after: avoid; }
+      table { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="badge">PivotIQ • Functional Specification v2.0</div>
+      <h1>PivotIQ Platform Functional Specification Document (FSD)</h1>
+      <p>Complete functional scope across Student Hub, Teacher’s Desktop, Admin Command Hub, Cross-Portal Real-Time Sync, Safety Guardrails &amp; Multilingual Governance.</p>
+      <div class="hero-actions">
+        <button class="btn-print" onclick="window.print()">Print / Save as PDF</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-title">Contents</div>
+      <a class="toc-link" href="#1-purpose-platform-overview">1. Purpose &amp; Platform Overview</a>
+<a class="toc-link" href="#2-user-roles-permissions-matrix">2. User Roles &amp; Permissions Matrix</a>
+<a class="toc-link" href="#3-authentication-onboarding-global-profile-sync">3. Authentication, Onboarding &amp; Global Profile Sync</a>
+<a class="toc-link" href="#4-student-portal-functional-specification-studentview">4. Student Portal Functional Specification (`StudentView`)</a>
+<a class="toc-link" href="#5-teacher-portal-functional-specification-teacherview">5. Teacher Portal Functional Specification (`TeacherView`)</a>
+<a class="toc-link" href="#6-admin-command-hub-functional-specification-adminview">6. Admin Command Hub Functional Specification (`AdminView`)</a>
+<a class="toc-link" href="#7-cross-portal-safety-moderation-real-time-rules">7. Cross-Portal Safety, Moderation &amp; Real-Time Rules</a>
+    </aside>
+
+    <main class="content">
+      <p><strong>Document Version:</strong> 2.0 (Platform-Wide)</p>
+<p><strong>Scope:</strong> Student Hub • Teacher's Desktop • Admin Command Hub • Cross-Portal Sync &amp; Safety</p>
+<p><strong>Supported Boards:</strong> 11 National, International &amp; State Boards | <strong>Supported Languages:</strong> 10 Languages</p>
+<hr class="section-divider" />
+<h2 id="1-purpose-platform-overview">1. Purpose &amp; Platform Overview</h2>
+<p>This Functional Specification Document (FSD) defines the end-to-end functional behavior, user roles, modules, business rules, safety policies, and cross-portal real-time synchronization workflows of the <strong>PivotIQ (Educate AI Agent Platform)</strong>.</p>
+<p>PivotIQ operates as a <strong>unified tri-portal EdTech ecosystem</strong>:</p>
+<ol>
+<li><strong>Student Hub (<code>StudentView</code>):</strong> Personalized learning workspace featuring an Agile Study Roadmap, Pomodoro Focus Timer, STEM Formulas &amp; Interactive Periodic Table, Skills Passport, Continuous Evaluation &amp; Grades, Practice Quizzes, 24/7 Socratic AI Tutor, Community Q&amp;A Forum, Digital Certificates, Offline Study Packs, Parent Weekly Digest, and Subscription Checkout.</li>
+<li><strong>Teacher's Desktop (<code>TeacherView</code>):</strong> Educator studio featuring dynamic board/subject context switching, AI Lesson Plan Studio, AI Quiz Generator, Class Performance Analytics, Live Student Roster with proctoring status, Real-Time Quiz Broadcasts, Targeted Live Google Meet Session Dispatch, and Community Q&amp;A Verification.</li>
+<li><strong>Admin Command Hub (<code>AdminView</code>):</strong> Institutional governance portal featuring a 6-Feed Live Proctoring Grid &amp; Anomaly Audit, User &amp; Role Management, Relational Board-to-Subject Curriculum Manager, Operations Sync Console (Grading, Custom Milestones, Doubt Assignment, Access Locks), Subscription Plans &amp; Active Subscribers CRM, Digital Certificate Studio, and Fair-Use Plan Oversight.</li>
+</ol>
+<hr class="section-divider" />
+<h2 id="2-user-roles-permissions-matrix">2. User Roles &amp; Permissions Matrix</h2>
+<div class="table-wrap"><table><thead><tr>
+<th>Role</th>
+<th>Primary Workspace</th>
+<th>Core Functional Capabilities</th>
+</tr></thead><tbody>
+<tr>
+<td><strong>Student</strong> (<code>student</code>)</td>
+<td>Student Hub</td>
+<td>Manage daily Agile study tasks, study with Pomodoro &amp; Formulas/Atomic labs, take practice/broadcast quizzes, ask Socratic &amp; Homework doubts, join live Google Meet sessions, post/answer in Community Q&amp;A, download Offline Packs &amp; Parent Digests, view/verify certificates, manage subscription plans.</td>
+</tr>
+<tr>
+<td><strong>Teacher</strong> (<code>teacher</code>)</td>
+<td>Teacher's Desktop</td>
+<td>Switch active grade/subject context synced to Admin curriculum, generate/inspect lesson plans &amp; quizzes, broadcast timed assessments (with optional proctoring), dispatch live Google Meet invites (<code>Individual</code> / <code>Cohort</code> / <code>All</code>), verify &amp; accept Community Q&amp;A solutions, monitor student mastery &amp; proctoring alerts.</td>
+</tr>
+<tr>
+<td><strong>Administrator</strong> (<code>admin</code>)</td>
+<td>Admin Command Hub</td>
+<td>Provision/suspend/flag users and reset credentials, configure governing boards &amp; relational subjects/topics, grade deliverables &amp; approve custom student milestones, assign/resolve escalated doubts, monitor 6-feed proctoring &amp; calibrate CV thresholds, manage subscription plans &amp; active subscribers, approve/revoke certificates, and oversee guardian safety alerts.</td>
+</tr>
+<tr>
+<td><strong>Guardian</strong> <em>(External Recipient)</em></td>
+<td>Email / WhatsApp / Digest</td>
+<td>Receives automated Weekly Parent Progress Digests and immediate Safety Escalation alerts (conduct/wellness incidents) dispatched by the platform.</td>
+</tr>
+</tbody></table></div>
+<hr class="section-divider" />
+<h2 id="3-authentication-onboarding-global-profile-sync">3. Authentication, Onboarding &amp; Global Profile Sync</h2>
+<h3 id="3-1-unified-login-registration-unifiedlogin-tsx">3.1 Unified Login &amp; Registration (<code>UnifiedLogin.tsx</code>)</h3>
+<ul>
+<li><strong>Login Modes:</strong> Email &amp; Password validation, Social SSO shortcuts (Google, Outlook, Apple), and role-specific Quick Demo logins. Suspended accounts (<code>status === 'Suspended'</code>) are blocked from signing in.</li>
+<li><strong>Student Onboarding Form:</strong> Collects Name, Email, Mobile Number, Password, Grade (<code>6</code>–<code>12</code>), Stream, Governing Board (<code>11</code> options), Preferred Language Medium (<code>10</code> options), Guardian Contact (<code>Name</code>, <code>Phone</code>, <code>Email</code>), and Institutional School.</li>
+<li><strong>Institutional School Picker (<code>SchoolAutocomplete</code> + <code>SchoolLocationMap</code>):</strong></li>
+<li class="sub-bullet">Searches verified schools via Google Maps Places Autocomplete and previews campus coordinates on an interactive map.</li>
+<li class="sub-bullet">Registers new schools automatically via <code>POST /api/schools</code>; if map API quota is exceeded, displays a non-blocking banner and falls back seamlessly to cached institutional records (<code>GET /api/schools</code>).</li>
+<li><strong>Trial Activation:</strong> Newly registered students automatically receive a <strong>7-Day Free Trial</strong> (<code>subscriptionState</code>) tracked live in the Student Hub sidebar and Settings view.</li>
+</ul>
+<h3 id="3-2-user-profile-top-nav-language-switcher">3.2 User Profile &amp; Top-Nav Language Switcher</h3>
+<ul>
+<li><strong>Profile Management (<code>UserProfileModal.tsx</code>):</strong> Users can edit Name, Phone, Grade, Stream, Board, Preferred Language, School, Guardian details, and choose from <strong>26 preset avatars</strong>, custom seed avatars, or uploaded images.</li>
+<li><strong>Global Top-Right Language Switcher (<code>LanguageSwitcher.tsx</code>):</strong></li>
+<li class="sub-bullet">Displays all <strong>10 languages</strong> in native script alongside English names (<code>English</code>, <code>हिन्दी (Hindi)</code>, <code>ਪੰਜਾਬੀ (Punjabi)</code>, <code>मराठी (Marathi)</code>, <code>বাংলা (Bengali)</code>, <code>தமிழ் (Tamil)</code>, <code>తెలుగు (Telugu)</code>, <code>ગુજરાતી (Gujarati)</code>, <code>ಕನ್ನಡ (Kannada)</code>, <code>മലയാളം (Malayalam)</code>).</li>
+<li class="sub-bullet">Switching languages updates the entire UI <strong>instantly with zero reload</strong>, persists via browser cookie (<code>pivot_iq_locale</code>), <code>localStorage</code>, and backend profile preferences (<code>PUT /api/users/:id/preferences</code>), and stays bidirectionally synced with the user's <strong>Preferred Medium of Instruction</strong> and AI Tutor response language.</li>
+</ul>
+<hr class="section-divider" />
+<h2 id="4-student-portal-functional-specification-studentview">4. Student Portal Functional Specification (<code>StudentView</code>)</h2>
+<h3 id="4-1-dashboard-dashboard">4.1 Dashboard (<code>dashboard</code>)</h3>
+<ul>
+<li><strong>Course Progress Tracker (<code>CourseProgressTracker.tsx</code>):</strong> Switches between an interactive bar chart and course cards; shows 4 KPIs (Overall Completion %, Agile Tasks Done/Planned, &gt;90% Mastery Milestones, Active Courses) and drills into individual courses with a <strong><code>Practice AI Drill</code></strong> shortcut.</li>
+<li><strong>Agile Study Roadmap (<code>AgileStudyRoadmap.tsx</code>):</strong></li>
+<li class="sub-bullet"><strong>3 Views:</strong> Month Calendar, 7-Day Week Strip, and 5-Column Sprint Kanban (<code>To Do</code>, <code>In Progress</code>, <code>On Hold</code>, <code>Revision</code>, <code>Completed</code>).</li>
+<li class="sub-bullet"><strong>Interactions:</strong> Drag-and-drop date/column rescheduling, inline quick transitions (<code>Done</code>, <code>In Prog</code>, <code>Revise</code>), Sprint Story Points XP meter, <strong><code>Recalculate AI Sprints</code></strong> optimizer, CSV spreadsheet export, and task edit/create modals with direct <strong><code>Ask AI Tutor</code></strong> handoff.</li>
+<li><strong>Academic Context &amp; Momentum Rail:</strong> Grade preview filter (<code>6</code>–<code>12</code>), Board switcher, Language selector, <strong><code>View Syllabus</code></strong> modal launcher, inline Quick Doubts submission card, and Study Streak/Hours momentum tracker.</li>
+</ul>
+<h3 id="4-2-pomodoro-focus-timer-pomodoro">4.2 Pomodoro Focus Timer (<code>pomodoro</code>)</h3>
+<ul>
+<li><strong>Modes:</strong> Focus (<code>25m</code>), Short Break (<code>5m</code>), Long Break (<code>15m</code>), with subject tagging, session cycle tracking, and Web Audio API completion chimes.</li>
+</ul>
+<h3 id="4-3-formulas-graphs-interactive-chemistry-formulas-graphs">4.3 Formulas, Graphs &amp; Interactive Chemistry (<code>formulas-graphs</code>)</h3>
+<ul>
+<li><strong>Master Formula &amp; Diagram Library (<code>FormulasAndGraphsTab.tsx</code>):</strong> Filterable across Mathematics, Physics, Chemistry, History &amp; Civics, and Biology (<code>All</code> | <code>Formulas</code> | <code>Diagrams</code>), featuring <strong>16 curriculum formulas</strong> with SI units, worked examples, 1-click copy, and <strong>5 interactive SVG diagrams</strong> with fullscreen inspection.</li>
+<li><strong>Interactive Periodic Table &amp; Bohr Orbit Simulator (<code>ChemistryAtomicChart.tsx</code>):</strong> Covers elements <code>$Z=1$</code> through <code>$Z=82$</code> across 8 chemical families, rendering live concentric electron shells (<code>p+</code> / <code>n0</code> counts, core vs. valence electrons), Pauling electronegativity, oxidation states, and periodic trend cards.</li>
+</ul>
+<h3 id="4-4-skills-passport-my-courses-grades-grades">4.4 Skills Passport (<code>my-courses</code>) &amp; Grades (<code>grades</code>)</h3>
+<ul>
+<li><strong>Skills Passport:</strong> Lists grade- &amp; board-filtered subjects/topics synced from Admin Curriculum; students can mark units complete (<code>+30 XP</code>), launch matching Practice Quizzes, or trigger targeted AI drills.</li>
+<li><strong>Grades &amp; Mastery:</strong> Displays cumulative GPA, Board Compliance, subject mastery breakdown, a <strong>Continuous Evaluation Ledger</strong>, <strong><code>Request Faculty Review</code></strong> notification dispatch, and an <strong>AI Targeted Remedial Opportunity</strong> prompt for the lowest-scoring subject.</li>
+</ul>
+<h3 id="4-5-practice-quizzes-practice-digital-certificates-certificates">4.5 Practice Quizzes (<code>practice</code>) &amp; Digital Certificates (<code>certificates</code>)</h3>
+<ul>
+<li><strong>Interactive Quiz Runner:</strong> Supports seeded assessments and live Teacher-broadcast quizzes, showing question-by-question progress, instant grading, explanations, and GPA/mastery updates.</li>
+<li><strong>Automated Certification Rule:</strong> Scoring <strong><code>&gt;= 80%</code></strong> automatically generates a verified <code>DigitalCertificate</code> (<code>EDU-AI-{YEAR}-{NNNNN}</code>) with a 40-character verification hash, downloadable HTML/PDF-ready credential, and shareable <code>/verify/:certNumber?hash=...</code> link.</li>
+</ul>
+<h3 id="4-6-socratic-24-7-ai-tutor-ai-tutor-floating-quick-doubts-widget">4.6 Socratic 24/7 AI Tutor (<code>ai-tutor</code>) &amp; Floating Quick Doubts Widget</h3>
+<ul>
+<li><strong>Capabilities:</strong> Step-by-step Socratic guidance aligned to active Grade, Board, and Language; <strong><code>Summary</code></strong> quick recap; <strong>Homework Photo Upload</strong> (image vision analysis); <strong>Voice-to-Text</strong> input via Web Speech API; and a persistent bottom-right <strong>Quick Doubts</strong> drawer across all tabs.</li>
+</ul>
+<h3 id="4-7-community-q-a-forum-community">4.7 Community Q&amp;A Forum (<code>community</code>)</h3>
+<ul>
+<li><strong>Collaborative Learning:</strong> Students browse, filter, upvote, post questions, and submit answers; Teacher-accepted answers display a <strong>Verified Solution</strong> highlight. Protected by automated pre-submission profanity/conduct moderation.</li>
+</ul>
+<h3 id="4-8-engagement-offline-equity-subscription-checkout">4.8 Engagement, Offline Equity &amp; Subscription Checkout</h3>
+<ul>
+<li><strong>Gamification Hub (<code>StudentGamificationHub.tsx</code>):</strong> 7-day streak tracker, Streak Freeze safeguard, Daily <code>+25 XP</code> claim, Daily Quests, and achievement badges.</li>
+<li><strong>Offline Study Pack (<code>OfflineStudyPackModal.tsx</code>):</strong> Toggles <strong>2G Low-Bandwidth Data Saver Mode</strong> and exports a self-contained offline <code>.html</code> bundle containing up to 15 Agile tasks, STEM summaries, and an exam checklist.</li>
+<li><strong>Parent Weekly Digest (<code>ParentWeeklyDigestModal.tsx</code>):</strong> Generates a 1-page printable progress summary and supports configurable weekly Sunday 7:00 PM IST dispatch or immediate test digest delivery.</li>
+<li><strong>Subscription &amp; Payment Page (<code>SubscriptionPaymentPage.tsx</code>):</strong> Browse Monthly/Quarterly/Annual plans, view itemized <strong>18% GST</strong> calculation, pay via transient-only Card/UPI/PayPal/Net Banking fields (<strong>zero card/credential persistence</strong>), and download/print invoices.</li>
+</ul>
+<hr class="section-divider" />
+<h2 id="5-teacher-portal-functional-specification-teacherview">5. Teacher Portal Functional Specification (<code>TeacherView</code>)</h2>
+<h3 id="5-1-educator-desktop-dynamic-curriculum-context">5.1 Educator Desktop &amp; Dynamic Curriculum Context</h3>
+<ul>
+<li><strong>Context Selector:</strong> Syncs in real time with Admin's <code>boardsConfig</code>, <code>subjectsDB</code>, and <code>boardSubjectMappings</code>—filtering active subjects (including mapped regional languages) for the active Governing Board. Selecting a subject automatically updates topic and quiz prompt defaults.</li>
+</ul>
+<h3 id="5-2-ai-lesson-plan-studio-ai-quiz-generator">5.2 AI Lesson Plan Studio &amp; AI Quiz Generator</h3>
+<ul>
+<li><strong>AI Lesson Plan Generator (<code>lesson-plans</code>):</strong> Accepts Subject, Grade, Topic, and Learning Objectives to generate structured lesson plans (objectives, hook, guided instruction, classroom activity, formative assessment) viewable in full-detail modal (<code>activePlanModal</code>).</li>
+<li><strong>AI Quiz Creator (<code>quizzes</code>):</strong> Accepts natural-language prompt and difficulty/question count to produce ready-to-broadcast MCQ quizzes with explanations and answer keys.</li>
+</ul>
+<h3 id="5-3-live-quiz-broadcast-targeted-google-meet-dispatch">5.3 Live Quiz Broadcast &amp; Targeted Google Meet Dispatch</h3>
+<ul>
+<li><strong>Broadcast Live Quiz Modal (<code>isBroadcastModalOpen</code>):</strong></li>
+<li class="sub-bullet">Target Cohort selector (<code>Class 7B - Science</code>, <code>Class 8A - Physics</code>, <code>Class 8C - Adv Biology</code>, or <code>All Enrolled Classes</code>).</li>
+<li class="sub-bullet">Assessment picker, Duration selector (<code>10</code>–<code>30 Minutes</code> or <code>Unlimited</code>), and <strong>AI Proctoring On/Off</strong> toggle.</li>
+<li class="sub-bullet">Dispatches an instant alert banner to Student Hub (<code>activeBroadcastQuiz</code>) allowing students to click <strong><code>Start Assessment</code></strong> immediately.</li>
+<li><strong>Live Google Meet Class Dispatch (<code>POST /api/meetings/create</code>):</strong></li>
+<li class="sub-bullet">Generates a unique Google Meet session URL (<code>meet.google.com/xxx-yyyy-zzz</code>), sets agenda/duration, and targets <code>INDIVIDUAL</code> student(s), <code>COHORT</code>, or <code>ALL</code> learners.</li>
+<li class="sub-bullet">Broadcasts <code>NEW_MEETING_INVITE</code> over WebSocket so students immediately receive a dismissible <strong><code>LIVE SESSION — Join Meeting</code></strong> banner.</li>
+</ul>
+<h3 id="5-4-class-analytics-live-student-roster-community-verification">5.4 Class Analytics, Live Student Roster &amp; Community Verification</h3>
+<ul>
+<li><strong>Classes &amp; Analytics (<code>classes</code>):</strong> Visualizes cohort mastery trends, attendance health, and AI remedial suggestions (with one-click resolution).</li>
+<li><strong>Live Student Roster (<code>roster</code>):</strong> Displays enrolled students, attendance %, subject progress bar, real-time <strong>Proctor State</strong> (<code>Clear</code>, <code>Head Rotation</code>, <code>Multiple Faces</code>), and direct <strong><code>Send Practice Quiz</code></strong> action.</li>
+<li><strong>Community Moderation (<code>community</code>):</strong> Educators answer peer doubts, mark replies as <strong>Accepted/Verified Solution</strong>, and flag policy violations.</li>
+</ul>
+<hr class="section-divider" />
+<h2 id="6-admin-command-hub-functional-specification-adminview">6. Admin Command Hub Functional Specification (<code>AdminView</code>)</h2>
+<h3 id="6-1-proctoring-system-overview-dashboard">6.1 Proctoring &amp; System Overview (<code>dashboard</code>)</h3>
+<ul>
+<li><strong>6-Feed Live Monitoring Grid:</strong> Displays 6 active camera feeds (<code>FPS: 30</code>, <code>720p</code>) with live local webcam toggle (<code>getUserMedia</code> on Feed 1) and real-time classification badges (<code>Clear</code>, <code>Head Rotation</code>, <code>Multiple Faces Detected</code>).</li>
+<li><strong>Anomaly Simulation &amp; Incident Audit Log:</strong> Allows admins to inspect feeds, review timestamps/snapshots, and resolve flagged exam integrity anomalies.</li>
+<li><strong>System Configuration (<code>config</code>):</strong> Interactive sliders to calibrate <strong>Gaze Tracking Tolerance (<code>40–95%</code>)</strong> and <strong>Head Rotation Angle Tolerance (<code>15°–60°</code>)</strong>.</li>
+</ul>
+<h3 id="6-2-user-role-management-users-students-teachers">6.2 User &amp; Role Management (<code>users</code>, <code>students</code>, <code>teachers</code>)</h3>
+<ul>
+<li><strong>Directory &amp; Filtering:</strong> Filter by Role (<code>All</code>, <code>Student</code>, <code>Teacher</code>, <code>Admin</code>), Status (<code>Active</code>, <code>Inactive</code>), and live search.</li>
+<li><strong>Lifecycle Controls:</strong> Create, edit, activate/deactivate, delete accounts, trigger credential reset notifications, <strong>Flag User Account</strong> with audit reason, and inspect complete <strong>Profile Audit Logs</strong>.</li>
+</ul>
+<h3 id="6-3-relational-curriculum-regional-language-manager-curriculum">6.3 Relational Curriculum &amp; Regional Language Manager (<code>curriculum</code>)</h3>
+<ul>
+<li><strong>Dynamic Board-to-Subject Mapping (<code>CurriculumTopicManager.tsx</code>):</strong></li>
+<li class="sub-bullet">Uses relational <code>board_id → subject_id</code> mappings (<code>CORE</code> | <code>REGIONAL_LANGUAGE</code> | <code>ELECTIVE</code>) across all 11+ boards—zero hardcoded UI rules.</li>
+<li class="sub-bullet">Selecting a state board (e.g., Punjab Board → Punjabi, Maharashtra → Marathi, Karnataka → Kannada, Tamil Nadu → Tamil, West Bengal → Bengali) dynamically resolves and badges corresponding regional languages alongside national core subjects.</li>
+<li class="sub-bullet"><strong>Board-Change Safety Reset:</strong> Switching boards automatically prunes incompatible regional/exclusive subjects from active selection and surfaces a clear reset notice.</li>
+<li class="sub-bullet"><strong>Real-Time Propagation:</strong> Creating, editing, toggling (<code>ACTIVE</code>/<code>INACTIVE</code>), or deleting subjects and topics persists via REST APIs and broadcasts <code>CURRICULUM_UPDATED</code> via WebSocket to Teacher and Student portals immediately.</li>
+</ul>
+<h3 id="6-4-operations-sync-console-tasks-sync-interactions-billing">6.4 Operations Sync Console (<code>tasks-sync</code>, <code>interactions</code>, <code>billing</code>)</h3>
+<ul>
+<li><strong>Tasks &amp; Submissions (<code>tasks-sync</code>):</strong></li>
+<li class="sub-bullet">Track overdue tasks, pending reviews, and graded deliverables.</li>
+<li class="sub-bullet"><strong>Grade Deliverables:</strong> Assign score, max score, evaluation status (<code>Graded</code> | <code>Revision Required</code> | <code>Under Review</code>), and written faculty feedback.</li>
+<li class="sub-bullet"><strong>Custom Milestone Approvals:</strong> Approve, modify (topic, XP points, note), or reject student-proposed custom study tasks.</li>
+<li><strong>Real-Time Doubts &amp; Assessments (<code>interactions</code>):</strong> View live student doubts, assign doubts to named faculty mentors, post resolution feedback, close resolved tickets, and review live quiz attempt logs.</li>
+<li><strong>Billing &amp; Access Provisioning (<code>billing</code>):</strong> Inspect student subscription state &amp; ledger, manually toggle module access locks/unlocks, and test payment-lapse lock enforcement.</li>
+</ul>
+<h3 id="6-5-subscription-plans-active-subscribers-crm-subscription-plans">6.5 Subscription Plans &amp; Active Subscribers CRM (<code>subscription-plans</code>)</h3>
+<ul>
+<li><strong>Plan Catalog (<code>Plans</code> Tab):</strong> Create, edit, discontinue, and reactivate subscription tiers across Monthly, Quarterly, and Annual cadences in <code>INR</code>/<code>USD</code>, with Card/Table view toggles, status filters, and an immutable Plan Audit Log.</li>
+<li><strong>Active Subscribers Workspace (<code>Active Subscribers</code> Tab):</strong></li>
+<li class="sub-bullet">Full subscriber directory with multi-dimensional filtering: <strong>Search</strong>, <strong>Date Range (From – To)</strong>, <strong>State</strong>, <strong>City</strong>, <strong>Subscription Plan</strong>, <strong>Year</strong>, and <strong>Status</strong> (<code>Active</code>, <code>Trial</code>, <code>Expired</code>, <code>Cancelled</code>, <code>Suspended</code>).</li>
+<li class="sub-bullet"><strong>Add / Edit Subscriber Drawer:</strong> Provision or edit subscriber records (contact, grade, board, state, city, plan, billing dates, payment method, auto-renew toggle, amount, notes) and export CSV reports.</li>
+<li><strong>Plan Fair-Use Oversight (<code>ai-cost-monitor</code>):</strong> View active student fair-use quotas, adjust monthly limits, or grant goodwill bonus credits when students run low ahead of exams.</li>
+</ul>
+<h3 id="6-6-credential-vault-certificate-studio-certificates-analytics-analytics">6.6 Credential Vault &amp; Certificate Studio (<code>certificates</code>) &amp; Analytics (<code>analytics</code>)</h3>
+<ul>
+<li><strong>Certificate Studio:</strong> Configure auto-issuance threshold rules (e.g., <code>score &gt;= 80%</code>), manually issue custom milestone certificates, <strong>Approve</strong> pending credentials, <strong>Revoke</strong> invalid credentials, copy public verification links, and track student download telemetry.</li>
+</ul>
+<hr class="section-divider" />
+<h2 id="7-cross-portal-safety-moderation-real-time-rules">7. Cross-Portal Safety, Moderation &amp; Real-Time Rules</h2>
+<ol>
+<li><strong>Zero-Tolerance Conduct &amp; Profanity Guardrail (<code>safetyGuard.ts</code>):</strong></li>
+<li class="sub-bullet">Evaluates prompts and community posts client-side and server-side against English and Hinglish/regional slurs including character-obfuscation normalization (<code>@→a</code>, <code>$→s</code>, <code>!→i</code>, <code>0→o</code>, <code>1→i</code>, <code>3→e</code>).</li>
+<li class="sub-bullet">Blocks offensive submissions before AI/DB write, logs a security incident with evidentiary screenshot URL (<code>/api/safety/incidents/:id/screenshot.png</code>), suspends repeat offenders, and triggers Guardian notifications (<code>POST /api/safety/report-guardian</code> via WhatsApp/Email webhooks or deep links).</li>
+<li><strong>Youth Wellness &amp; Medical Deflection Guardrail:</strong></li>
+<li class="sub-bullet">Intercepts stress, anxiety, mental-health, or medical-dosage queries—while whitelisting physics/engineering terms (e.g., <em>shear stress</em>, <em>Young's modulus</em>)—and returns a supportive directive advising the student to consult their <strong>parent/guardian or a qualified medical practitioner</strong>.</li>
+<li><strong>WebSocket Real-Time Event Bus (<code>ws</code>):</strong></li>
+<li class="sub-bullet">Broadcasts <code>CURRICULUM_STATE_INIT</code>, <code>CURRICULUM_UPDATED</code>, and <code>NEW_MEETING_INVITE</code> across all open portals alongside <code>/api/events</code> operational logging.</li>
+<li><strong>Zero Financial Credential Storage:</strong></li>
+<li class="sub-bullet">Payment inputs exist strictly in transient session memory, purge immediately upon checkout completion, calculate compliant <strong>18% GST</strong> totals, and store only invoice metadata.</li>
+</ol>
+    </main>
+  </div>
+
+  <footer>
+    PivotIQ (Educate AI Agent Platform) &bull; Platform Documentation &bull; Generated 2026
+  </footer>
+</body>
+</html>
